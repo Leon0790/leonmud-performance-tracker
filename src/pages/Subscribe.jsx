@@ -13,7 +13,7 @@ import { format } from 'date-fns';
 
 const PLANS = [
   { key: 'monthly', label: 'Monthly', price: 500, note: 'per teacher, billed monthly' },
-  { key: 'annual', label: 'Annual', price: 5500, note: 'per teacher, billed yearly' },
+  { key: 'annual', label: 'Annual', price: 5500, note: 'whole school, billed yearly' },
 ];
 
 const BENEFITS = [
@@ -48,8 +48,17 @@ export default function Subscribe() {
   });
 
   const selectedPlan = PLANS.find((p) => p.key === plan);
-  const effectiveTargets = forTeachers && targets.length ? targets : [user?.email].filter(Boolean);
-  const total = selectedPlan.price * effectiveTargets.length;
+  const annual = plan === 'annual';
+  // Annual is one charge for the whole school, so it covers every teacher in it.
+  const schoolEmails = isHeadteacher ? teachers.map((t) => t.teacher_email).filter(Boolean) : [];
+  const annualTargets = Array.from(new Set([user?.email, ...schoolEmails].filter(Boolean)));
+  const effectiveTargets = annual
+    ? annualTargets
+    : (forTeachers && targets.length ? targets : [user?.email].filter(Boolean));
+  const total = annual ? selectedPlan.price : selectedPlan.price * effectiveTargets.length;
+  const billingLine = annual
+    ? `Annual school plan · ${effectiveTargets.length} teacher(s) covered`
+    : `${selectedPlan.label} × ${effectiveTargets.length} teacher(s)`;
 
   if (loading) {
     return (
@@ -64,7 +73,7 @@ export default function Subscribe() {
       <div>
         <h1 className="text-2xl font-bold">Subscription</h1>
         <p className="text-sm text-muted-foreground mt-0.5">
-          {schoolName ? `${schoolName} · ` : ''}KSh 500 monthly or KSh 5,500 annual per teacher
+          {schoolName ? `${schoolName} · ` : ''}KSh 500 monthly per teacher, or KSh 5,500 a year for the whole school
         </p>
       </div>
 
@@ -124,7 +133,15 @@ export default function Subscribe() {
         </CardContent>
       </Card>
 
-      {isHeadteacher && (
+      {annual && (
+        <Card>
+          <CardContent className="p-4 text-xs text-muted-foreground">
+            Annual covers every teacher in {schoolName || 'your school'} for 12 months — one payment of KSh 5,500.
+          </CardContent>
+        </Card>
+      )}
+
+      {isHeadteacher && !annual && (
         <Card>
           <CardContent className="p-4 space-y-3">
             <div className="flex gap-2">
@@ -146,9 +163,7 @@ export default function Subscribe() {
 
       <div className="flex items-center justify-between border-t pt-3">
         <div>
-          <p className="text-xs text-muted-foreground">
-            {selectedPlan.label} × {effectiveTargets.length} teacher(s)
-          </p>
+          <p className="text-xs text-muted-foreground">{billingLine}</p>
           <p className="text-xl font-bold">KSh {total.toLocaleString()}</p>
         </div>
         <Button onClick={() => setCheckout(true)} disabled={!effectiveTargets.length}>Pay with M-Pesa</Button>
@@ -183,7 +198,7 @@ export default function Subscribe() {
         onOpenChange={setCheckout}
         payload={{ category: 'platform_subscription', plan, target_emails: effectiveTargets }}
         amount={total}
-        summary={`${selectedPlan.label} subscription · ${effectiveTargets.length} teacher(s)`}
+        summary={`${billingLine}`}
         onPaid={() => {
           queryClient.invalidateQueries({ queryKey: ['my-licences'] });
           queryClient.invalidateQueries({ queryKey: ['my-subscription-payments'] });

@@ -45,7 +45,9 @@ export default function PaymentModal({ open, onOpenChange, feature }) {
                   }`}
                 >
                   <p className="font-bold text-base">KSh {p.price.toLocaleString()}</p>
-                  <p className="text-sm text-muted-foreground">{p.label} · per teacher</p>
+                  <p className="text-sm text-muted-foreground">
+                    {p.key === 'annual' ? `${p.label} · whole school` : `${p.label} · per teacher`}
+                  </p>
                 </button>
               ))}
             </div>
@@ -67,7 +69,7 @@ export default function PaymentModal({ open, onOpenChange, feature }) {
               Pay KSh {selected.price.toLocaleString()} via M-Pesa
             </Button>
             <p className="text-[11px] text-center text-muted-foreground">
-              Buying for a whole school? Use Subscription in the menu to cover several teachers at once.
+              Annual covers a whole school for KSh 5,500. Monthly is per teacher.
             </p>
           </div>
         </DialogContent>

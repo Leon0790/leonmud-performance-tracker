@@ -4,7 +4,7 @@
 export const PRICES = {
   lessonPlan: 100, // per teacher, per learning area, per term
   monthly: 500, // per teacher
-  annual: 5500, // per teacher
+  annual: 5500, // flat, per school (covers every teacher)
 };
 
 export const LEARNING_AREAS = [
@@ -51,14 +51,18 @@ export function pricePurchase(body) {
   if (category === 'platform_subscription') {
     const plan = body.plan === 'annual' ? 'annual' : 'monthly';
     if (!targets.length) return { error: 'Select at least one teacher' };
+    // Monthly is charged per teacher; annual is one flat charge for the whole school.
+    const annual = plan === 'annual';
     return {
       category,
-      amount: targets.length * PRICES[plan],
-      quantity: targets.length,
+      amount: annual ? PRICES.annual : targets.length * PRICES.monthly,
+      quantity: annual ? 1 : targets.length,
       areas: [],
       targets,
       plan,
-      notes: `${plan === 'annual' ? 'Annual' : 'Monthly'} platform subscription · ${targets.length} teacher(s)`,
+      notes: annual
+        ? `Annual school subscription · ${targets.length} teacher(s)`
+        : `Monthly platform subscription · ${targets.length} teacher(s)`,
     };
   }
 
