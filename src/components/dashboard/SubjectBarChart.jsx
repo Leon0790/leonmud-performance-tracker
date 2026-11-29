@@ -14,7 +14,7 @@ const SUBJECTS = [
   { key: 'creative_art', label: 'Art' },
 ];
 
-const COLORS = ['#3b82f6','#10b981','#f59e0b','#8b5cf6','#ef4444','#06b6d4','#f97316','#84cc16','#ec4899'];
+const COLORS = ['#1677B8','#3D9BD4','#5AB0DE','#87CEEB','#2E88C4','#A9DDF2','#4FA8D8','#6FC0E8','#1F86C9'];
 
 export default function SubjectBarChart({ students }) {
   if (!students.length) return null;
@@ -26,9 +26,9 @@ export default function SubjectBarChart({ students }) {
   });
 
   return (
-    <Card className="border-border/50 shadow-sm">
+    <Card className="border-brand-light bg-card shadow-sm">
       <CardHeader className="pb-2">
-        <CardTitle className="text-base">Subject Averages</CardTitle>
+        <CardTitle className="text-base text-brand-ink">Subject Averages</CardTitle>
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={200}>

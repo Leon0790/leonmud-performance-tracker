@@ -75,11 +75,11 @@ export default function Sidebar({ onNavigate }) {
     <aside className="w-64 min-h-screen bg-sidebar text-sidebar-foreground flex flex-col border-r border-sidebar-border shrink-0">
       <div className="p-6 border-b border-sidebar-border">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-sidebar-primary flex items-center justify-center">
-            <GraduationCap className="w-6 h-6 text-sidebar-primary-foreground" />
+          <div className="w-10 h-10 rounded-lg bg-brand flex items-center justify-center">
+            <GraduationCap className="w-6 h-6 text-brand-ink" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-lg font-bold tracking-tight">LeonMud</h1>
+            <h1 className="text-lg font-bold tracking-tight text-brand-ink">LeonMud</h1>
             <p className="text-xs text-sidebar-foreground/60 truncate">{schoolName || ROLE_LABEL[userType] || 'Performance Tracker'}</p>
           </div>
         </div>
@@ -95,11 +95,11 @@ export default function Sidebar({ onNavigate }) {
               onClick={() => onNavigate?.()}
               className={`flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
                 isActive
-                  ? 'bg-sidebar-primary text-sidebar-primary-foreground shadow-lg'
-                  : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+                  ? 'bg-brand text-brand-ink shadow-sm font-semibold'
+                  : 'text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
               }`}
             >
-              <item.icon className="w-5 h-5 shrink-0" />
+              <item.icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-brand-ink' : 'text-brand'}`} />
               <span className="truncate">{item.label}</span>
             </Link>
           );

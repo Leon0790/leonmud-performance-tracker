@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import BottomTabBar from './BottomTabBar';
-import { Menu, ChevronLeft } from 'lucide-react';
+import { Menu, ChevronLeft, GraduationCap } from 'lucide-react';
 import WelcomeEmailTrigger from '@/components/WelcomeEmailTrigger';
 
 const ROOT_PATHS = ['/', '/marks', '/performance', '/reports', '/students/list', '/admin/payments'];
@@ -44,7 +44,12 @@ export default function AppLayout() {
               <Menu className="w-5 h-5" />
             </button>
           )}
-          <h1 className="text-base font-bold">LeonMud Tracker</h1>
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-brand flex items-center justify-center">
+              <GraduationCap className="w-4 h-4 text-brand-ink" />
+            </div>
+            <h1 className="text-base font-bold text-brand-ink">LeonMud Tracker</h1>
+          </div>
         </header>
 
         {/* Scrollable content — extra bottom padding on mobile for the tab bar */}

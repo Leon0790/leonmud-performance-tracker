@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import WelcomeAnimation from '../components/dashboard/WelcomeAnimation';
+import { useAccount } from '@/hooks/use-account';
+import WelcomeHero from '../components/dashboard/WelcomeHero';
 import TeacherProfileCard from '../components/dashboard/TeacherProfileCard';
 import StatsOverview from '../components/dashboard/StatsOverview';
 import QuickStatsCards from '../components/dashboard/QuickStatsCards';
@@ -22,6 +23,8 @@ function getTotal(student) {
 export default function Dashboard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { schoolName, school } = useAccount();
+  const statsRef = useRef(null);
 
   const { containerRef, isRefreshing } = usePullToRefresh(async () => {
     await queryClient.invalidateQueries();
@@ -86,19 +89,26 @@ export default function Dashboard() {
     : null;
 
   return (
-    <div ref={containerRef} className="p-6 md:p-8 space-y-8 max-w-7xl mx-auto">
+    <div ref={containerRef} className="p-4 sm:p-6 md:p-8 space-y-6 sm:space-y-8 max-w-7xl mx-auto font-sans">
       {isRefreshing && (
         <div className="flex justify-center pt-2 pb-0">
           <div className="w-5 h-5 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
         </div>
       )}
-      <WelcomeAnimation teacherName={profile?.full_name || user?.full_name} />
-
-      <QuickStatsCards
-        studentCount={students.length}
-        avgScore={avgScore}
-        topStudentName={topStudent?.name}
+      <WelcomeHero
+        teacherName={profile?.full_name || user?.full_name}
+        schoolName={schoolName || school?.name}
+        schoolLogo={school?.logo_url}
+        onExplore={() => statsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
       />
+
+      <div ref={statsRef} className="scroll-mt-4">
+        <QuickStatsCards
+          studentCount={students.length}
+          avgScore={avgScore}
+          topStudentName={topStudent?.name}
+        />
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-1">

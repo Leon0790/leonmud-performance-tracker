@@ -58,10 +58,10 @@ export default function TeacherProfileCard({ profile, onSave, isSaving, isNewPro
   };
 
   return (
-    <Card className="shadow-lg border-border/50">
+    <Card className="shadow-sm border-brand-light bg-card">
       <CardHeader className="pb-4">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <User className="w-5 h-5 text-primary" />
+        <CardTitle className="flex items-center gap-2 text-lg text-brand-ink">
+          <User className="w-5 h-5 text-brand-deep" />
           Teacher Profile
         </CardTitle>
       </CardHeader>
@@ -118,16 +118,16 @@ export default function TeacherProfileCard({ profile, onSave, isSaving, isNewPro
 
         {/* Welcome message prompt */}
         {showWelcomePrompt && (
-          <div className="rounded-lg border border-green-300 bg-green-50 p-4 space-y-3">
-            <div className="flex items-center gap-2 text-green-800 font-semibold text-sm">
+          <div className="rounded-lg border border-brand bg-brand-light p-4 space-y-3">
+            <div className="flex items-center gap-2 text-brand-deep font-semibold text-sm">
               <MessageSquare className="w-4 h-4" />
               Profile registered! Send welcome message?
             </div>
-            <p className="text-xs text-green-700">
+            <p className="text-xs text-brand-ink/80">
               A welcome email will be sent to <strong>{savedPhone}</strong>.
             </p>
             <div className="flex gap-2">
-              <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white gap-1.5" onClick={handleSendWelcome}>
+              <Button size="sm" className="bg-brand-deep hover:bg-brand-deep/90 text-white gap-1.5" onClick={handleSendWelcome}>
                 <Mail className="w-3.5 h-3.5" /> Send Welcome Email
               </Button>
               <Button size="sm" variant="outline" onClick={() => setShowWelcomePrompt(false)}>
@@ -142,7 +142,7 @@ export default function TeacherProfileCard({ profile, onSave, isSaving, isNewPro
           <Button
             variant="outline"
             size="sm"
-            className="w-full gap-2 text-green-700 border-green-300"
+            className="w-full gap-2 text-brand-deep border-brand"
             onClick={() => {
               const url = buildWelcomeMailto(profile.email, profile.full_name);
               if (url) window.location.href = url;

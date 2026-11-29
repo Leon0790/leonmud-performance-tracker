@@ -6,6 +6,7 @@ module.exports = {
   	extend: {
   		fontFamily: {
   			serif: ['var(--font-serif)'],
+  			sans: ['var(--font-sans)'],
   		},
   		borderRadius: {
   			lg: 'var(--radius)',
@@ -46,6 +47,13 @@ module.exports = {
   			border: 'hsl(var(--border))',
   			input: 'hsl(var(--input))',
   			ring: 'hsl(var(--ring))',
+  			brand: {
+  				DEFAULT: 'hsl(var(--brand))',
+  				light: 'hsl(var(--brand-light))',
+  				soft: 'hsl(var(--brand-soft))',
+  				deep: 'hsl(var(--brand-deep))',
+  				ink: 'hsl(var(--brand-ink))'
+  			},
   			chart: {
   				'1': 'hsl(var(--chart-1))',
   				'2': 'hsl(var(--chart-2))',
@@ -72,11 +80,21 @@ module.exports = {
   			'accordion-up': {
   				from: { height: 'var(--radix-accordion-content-height)' },
   				to: { height: '0' }
+  			},
+  			float: {
+  				'0%, 100%': { transform: 'translate3d(0, 0, 0)' },
+  				'50%': { transform: 'translate3d(0, -10px, 0)' }
+  			},
+  			'gradient-pan': {
+  				'0%, 100%': { backgroundPosition: '0% 50%' },
+  				'50%': { backgroundPosition: '100% 50%' }
   			}
   		},
   		animation: {
   			'accordion-down': 'accordion-down 0.2s ease-out',
-  			'accordion-up': 'accordion-up 0.2s ease-out'
+  			'accordion-up': 'accordion-up 0.2s ease-out',
+  			float: 'float 6s ease-in-out infinite',
+  			'gradient-pan': 'gradient-pan 14s ease-in-out infinite'
   		}
   	}
   },
