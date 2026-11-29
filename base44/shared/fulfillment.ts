@@ -77,7 +77,7 @@ function addMonths(date, months) {
 
 /** Grants what the payment bought. Safe to call twice for the same payment. */
 export async function fulfillPayment(sr, payment) {
-  const granted = { entitlements: 0, licences: 0 };
+  const granted = { entitlements: 0, licences: 0, schools: 0 };
 
   if (payment.category === 'lesson_plan') {
     const areas = payment.learning_areas?.length ? payment.learning_areas : (payment.learning_area ? [payment.learning_area] : []);
@@ -132,6 +132,22 @@ export async function fulfillPayment(sr, payment) {
         status: 'active',
       });
       granted.licences += 1;
+    }
+
+    // The annual fee is the school's subscription, so mark the school record as paid up.
+    if (payment.plan === 'annual' && payment.school_id) {
+      let schoolRecords = [];
+      const found = await sr.entities.School.filter({ school_id: payment.school_id }, undefined, 10);
+      schoolRecords = found.items || found;
+      if (!schoolRecords.length) {
+        const single = await sr.entities.School.get(payment.school_id).catch(() => null);
+        if (single) schoolRecords = [single];
+      }
+      for (const school of schoolRecords) {
+        if (school.subscription_status === 'active' || school.subscription_status === 'archived') continue;
+        await sr.entities.School.update(school.id, { subscription_status: 'active' });
+        granted.schools += 1;
+      }
     }
   }
 

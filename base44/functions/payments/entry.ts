@@ -2,9 +2,30 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { secrets } from 'base44:runtime';
 import { pricePurchase, fulfillPayment, normalizePhone, receiptNumber, PRICES } from '../../shared/fulfillment.ts';
 
+const PUBLIC_APP_URL = 'https://leon-track-grade.base44.app';
+
 function darajaBase() {
   const env = (secrets.get('MPESA_ENV') || 'sandbox').toLowerCase();
   return env === 'production' ? 'https://api.safaricom.co.ke' : 'https://sandbox.safaricom.co.ke';
+}
+
+function darajaConfig() {
+  const key = secrets.get('MPESA_CONSUMER_KEY');
+  const secret = secrets.get('MPESA_CONSUMER_SECRET');
+  const shortcode = secrets.get('MPESA_SHORTCODE');
+  const passkey = secrets.get('MPESA_PASSKEY');
+  if (!key || !secret || !shortcode || !passkey) return null;
+  return { key, secret, shortcode, passkey };
+}
+
+async function darajaToken({ key, secret }) {
+  const res = await fetch(`${darajaBase()}/oauth/v1/generate?grant_type=client_credentials`, {
+    headers: { Authorization: `Basic ${btoa(`${key}:${secret}`)}` },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => ({}));
+  return data.access_token || null;
 }
 
 function timestamp() {
@@ -14,33 +35,24 @@ function timestamp() {
 }
 
 async function stkPush({ phone, amount, reference, description, callbackUrl }) {
-  const key = secrets.get('MPESA_CONSUMER_KEY');
-  const secret = secrets.get('MPESA_CONSUMER_SECRET');
-  const shortcode = secrets.get('MPESA_SHORTCODE');
-  const passkey = secrets.get('MPESA_PASSKEY');
-  if (!key || !secret || !shortcode || !passkey) return { ok: false, reason: 'M-Pesa STK Push is not configured yet' };
+  const config = darajaConfig();
+  if (!config) return { ok: false, reason: 'M-Pesa STK Push is not configured yet' };
 
-  const credentials = btoa(`${key}:${secret}`);
-  const tokenRes = await fetch(`${darajaBase()}/oauth/v1/generate?grant_type=client_credentials`, {
-    headers: { Authorization: `Basic ${credentials}` },
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!tokenRes.ok) return { ok: false, reason: 'Could not authenticate with M-Pesa' };
-  const { access_token: accessToken } = await tokenRes.json();
+  const accessToken = await darajaToken(config);
+  if (!accessToken) return { ok: false, reason: 'Could not authenticate with M-Pesa' };
 
   const ts = timestamp();
-  const password = btoa(`${shortcode}${passkey}${ts}`);
   const payload = {
-    BusinessShortCode: shortcode,
-    Password: password,
+    BusinessShortCode: config.shortcode,
+    Password: btoa(`${config.shortcode}${config.passkey}${ts}`),
     Timestamp: ts,
-    TransactionType: 'CustomerPayBillOnline',
+    TransactionType: secrets.get('MPESA_TXN_TYPE') || 'CustomerPayBillOnline',
     Amount: Math.round(amount),
     PartyA: phone,
-    PartyB: shortcode,
+    PartyB: config.shortcode,
     PhoneNumber: phone,
     CallBackURL: callbackUrl,
-    AccountReference: reference,
+    AccountReference: reference.slice(0, 12),
     TransactionDesc: description.slice(0, 60),
   };
 
@@ -55,6 +67,65 @@ async function stkPush({ phone, amount, reference, description, callbackUrl }) {
     return { ok: false, reason: data.errorMessage || data.ResponseDescription || 'M-Pesa rejected the request' };
   }
   return { ok: true, checkoutRequestId: data.CheckoutRequestID, merchantRequestId: data.MerchantRequestID };
+}
+
+/** Ask Safaricom what happened to a push, for when the callback never arrives. */
+async function stkQuery(checkoutRequestId) {
+  const config = darajaConfig();
+  if (!config) return { ok: false };
+  const accessToken = await darajaToken(config);
+  if (!accessToken) return { ok: false };
+
+  const ts = timestamp();
+  const res = await fetch(`${darajaBase()}/mpesa/stkpushquery/v1/query`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      BusinessShortCode: config.shortcode,
+      Password: btoa(`${config.shortcode}${config.passkey}${ts}`),
+      Timestamp: ts,
+      CheckoutRequestID: checkoutRequestId,
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
+  const data = await res.json().catch(() => ({}));
+  const resultCode = String(data.ResultCode ?? data.ResponseCode ?? '');
+  const errorCode = String(data.errorCode || '');
+
+  if (resultCode === '0') return { ok: true, confirmed: true };
+  // 500.001.1001 means Safaricom is still waiting for the customer to approve.
+  if (!errorCode || errorCode === '500.001.1001') return { ok: true, pending: true };
+  return { ok: true, confirmed: false, reason: data.errorMessage || data.ResultDesc || 'M-Pesa request failed' };
+}
+
+/** Confirms a pending push straight from Safaricom, then grants what was paid for. */
+async function reconcilePayment(sr, payment) {
+  if (payment.status !== 'pending' || payment.gateway !== 'mpesa_stk' || !payment.checkout_request_id) return payment;
+  const age = Date.now() - new Date(payment.created_date || Date.now()).getTime();
+  if (age < 20000) return payment;
+
+  const result = await stkQuery(payment.checkout_request_id);
+  if (!result.ok || result.pending) return payment;
+
+  if (!result.confirmed) {
+    return await sr.entities.Payment.update(payment.id, {
+      status: 'rejected',
+      notes: `${payment.notes || ''} · ${result.reason}`.trim(),
+    });
+  }
+
+  // The callback may have landed while we were asking Safaricom, so re-check before granting.
+  const fresh = await sr.entities.Payment.get(payment.id);
+  if (fresh.status !== 'pending') return fresh;
+
+  const approved = await sr.entities.Payment.update(payment.id, {
+    status: 'approved',
+    receipt_no: receiptNumber(),
+    confirmed_at: new Date().toISOString(),
+    approved_by: 'mpesa-query',
+  });
+  await fulfillPayment(sr, approved);
+  return approved;
 }
 
 export default async function (req) {
@@ -119,7 +190,15 @@ export default async function (req) {
       if (!body.payment_id) return Response.json({ error: 'payment_id is required' }, { status: 400 });
       const payment = await sr.entities.Payment.get(body.payment_id).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
       if (!payment) return Response.json({ error: 'Payment not found' }, { status: 404 });
-      return Response.json({ payment });
+
+      const isAdmin = user.role === 'admin' || profile.user_type === 'super_admin';
+      const allowed = isAdmin
+        || payment.payer_email === user.email
+        || payment.teacher_email === user.email
+        || (profile.school_id && payment.school_id === profile.school_id);
+      if (!allowed) return Response.json({ error: 'Forbidden' }, { status: 403 });
+
+      return Response.json({ payment: await reconcilePayment(sr, payment) });
     }
 
     if (action === 'initiate') {
@@ -186,9 +265,11 @@ export default async function (req) {
         status: 'pending',
       });
 
-      if (method === 'mpesa_stk') {
-        const origin = req.headers.get('X-Base44-App-Url') || 'https://leon-track-grade.base44.app';
-        const callbackToken = secrets.get('MPESA_CALLBACK_TOKEN') || '';
+      const paybill = secrets.get('MPESA_PAYBILL') || secrets.get('MPESA_SHORTCODE') || '';
+      const callbackToken = secrets.get('MPESA_CALLBACK_TOKEN') || '';
+
+      if (method === 'mpesa_stk' && callbackToken) {
+        const origin = req.headers.get('X-Base44-App-Url') || PUBLIC_APP_URL;
         const push = await stkPush({
           phone,
           amount: priced.amount,
@@ -203,11 +284,18 @@ export default async function (req) {
           });
           return Response.json({ payment: { ...payment, checkout_request_id: push.checkoutRequestId }, stk: true });
         }
-        return Response.json({ payment, stk: false, message: push.reason });
+        return Response.json({ payment, stk: false, paybill, amount: priced.amount, reference, message: push.reason });
       }
 
-      const paybill = secrets.get('MPESA_PAYBILL') || secrets.get('MPESA_SHORTCODE') || '';
-      return Response.json({ payment, stk: false, paybill, amount: priced.amount, reference, priceGuide: PRICES });
+      return Response.json({
+        payment,
+        stk: false,
+        paybill,
+        amount: priced.amount,
+        reference,
+        message: method === 'mpesa_stk' ? 'Automatic M-Pesa confirmation is not set up yet — pay manually and enter the code.' : undefined,
+        priceGuide: PRICES,
+      });
     }
 
     if (action === 'confirmManual') {
