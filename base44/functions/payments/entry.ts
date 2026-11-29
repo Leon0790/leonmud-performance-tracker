@@ -269,13 +269,12 @@ export default async function (req) {
       const callbackToken = secrets.get('MPESA_CALLBACK_TOKEN') || '';
 
       if (method === 'mpesa_stk' && callbackToken) {
-        const origin = req.headers.get('X-Base44-App-Url') || PUBLIC_APP_URL;
         const push = await stkPush({
           phone,
           amount: priced.amount,
           reference,
           description: priced.notes,
-          callbackUrl: `${origin}/functions/payments?token=${callbackToken}`,
+          callbackUrl: `${PUBLIC_APP_URL}/functions/payments?token=${callbackToken}`,
         });
         if (push.ok) {
           await sr.entities.Payment.update(payment.id, {
