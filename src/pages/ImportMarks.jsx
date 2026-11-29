@@ -91,39 +91,7 @@ export default function ImportMarks() {
       setIsParsing(true);
       try {
         const { file_url } = await base44.integrations.Core.UploadFile({ file });
-        const result = await base44.integrations.Core.ExtractDataFromUploadedFile({
-          file_url,
-          json_schema: {
-            type: 'object',
-            properties: {
-              students: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  properties: {
-                    name: { type: 'string' },
-                    admission_number: { type: 'string' },
-                    mathematics: { type: 'number' },
-                    english_p1: { type: 'number' },
-                    english_p2: { type: 'number' },
-                    english: { type: 'number' },
-                    kiswahili_p1: { type: 'number' },
-                    kiswahili_p2: { type: 'number' },
-                    kiswahili: { type: 'number' },
-                    integrated_science_p1: { type: 'number' },
-                    integrated_science_p2: { type: 'number' },
-                    integrated_science: { type: 'number' },
-                    agriculture: { type: 'number' },
-                    social_studies: { type: 'number' },
-                    pretechnical_studies: { type: 'number' },
-                    religious_studies: { type: 'number' },
-                    creative_art: { type: 'number' },
-                  }
-                }
-              }
-            }
-          }
-        });
+        const result = (await base44.functions.invoke('extractUploadedData', { file_url, kind: 'marks' })).data;
         if (result.status === 'success' && result.output?.students) {
           setParsed(result.output.students);
         } else {

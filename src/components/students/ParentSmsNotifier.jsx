@@ -68,17 +68,15 @@ export default function ParentSmsNotifier({ student, marksRecords }) {
     setIsGenerating(true);
     const name = `${student.first_name} ${student.last_name}`;
     const parent = student.parent_name || 'Parent/Guardian';
-    let prompt = '';
-    if (type === 'low_marks') {
-      const subjectList = lowSubjects.length
-        ? lowSubjects.map(s => `${s.label}: ${s.mark}/100`).join(', ')
-        : 'several subjects';
-      prompt = `Write a short, polite SMS (max 160 chars) to a parent named "${parent}" about their child "${name}" who is struggling in: ${subjectList}. Encourage home support. Sign off with "School".`;
-    } else {
-      const dateStr = examDate || 'an upcoming date';
-      prompt = `Write a short, polite SMS (max 160 chars) to a parent named "${parent}" reminding them their child "${name}" has a ${examName} exam on ${dateStr}. Encourage preparation. Sign off with "School".`;
-    }
-    const msg = await base44.integrations.Core.InvokeLLM({ prompt });
+    const res = await base44.functions.invoke('draftParentMessage', {
+      type,
+      student_name: name,
+      parent_name: parent,
+      subjects: lowSubjects,
+      exam_name: examName,
+      exam_date: examDate,
+    });
+    const msg = res.data?.message || '';
     setCustomMsg(msg);
     setUseAI(true);
     setIsGenerating(false);

@@ -66,36 +66,7 @@ export default function ImportStudents() {
       setIsParsing(true);
       try {
         const { file_url } = await base44.integrations.Core.UploadFile({ file });
-        const result = await base44.integrations.Core.ExtractDataFromUploadedFile({
-          file_url,
-          json_schema: {
-            type: 'object',
-            properties: {
-              students: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  properties: {
-                    first_name: { type: 'string' },
-                    last_name: { type: 'string' },
-                    admission_number: { type: 'string' },
-                    date_of_birth: { type: 'string' },
-                    gender: { type: 'string' },
-                    grade: { type: 'string' },
-                    class_name: { type: 'string' },
-                    stream: { type: 'string' },
-                    parent_name: { type: 'string' },
-                    parent_phone: { type: 'string' },
-                    parent_email: { type: 'string' },
-                    address: { type: 'string' },
-                    status: { type: 'string' },
-                    notes: { type: 'string' },
-                  }
-                }
-              }
-            }
-          }
-        });
+        const result = (await base44.functions.invoke('extractUploadedData', { file_url, kind: 'students' })).data;
         if (result.status === 'success' && result.output?.students) {
           setParsed(result.output.students);
         } else {

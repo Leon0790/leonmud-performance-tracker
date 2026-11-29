@@ -58,54 +58,18 @@ export default function LessonPlanGenerator({ user, onGenerated, onBack }) {
         });
         return;
       }
-      const duration = Number(form.duration) || 40;
-      const introDuration = Math.round(duration * 0.15);
-      const devDuration = Math.round(duration * 0.6);
-      const concDuration = duration - introDuration - devDuration;
-
-      const prompt = `You are a Kenya CBE (Competency Based Education) lesson plan generator for ${form.grade} ${form.subject}, ${form.term}, Week ${form.week}, Lesson ${form.lesson}.
-
-Lesson Duration: ${duration} minutes
-Strand: ${form.strand}
-Sub Strand: ${form.sub_strand || '(generate an appropriate sub strand)'}
-
-Generate a complete lesson plan following the CBE format used in Kenya schools. Time allocations: Introduction (${introDuration} min), Lesson Development (${devDuration} min), Conclusion (${concDuration} min). Use this JSON schema:
-
-{
-  "title": "short descriptive title",
-  "strand": "strand name",
-  "sub_strand": "sub strand name",
-  "specific_outcomes": "By the end of the lesson, the learner should be able to:\na) ...\nb) ...\nc) ...",
-  "core_competency": "List the CBE core competencies addressed, e.g. Communication and Collaboration, Critical Thinking and Problem Solving, Creativity and Imagination, Citizenship, Digital Literacy, Learning to Learn, Self-Efficacy",
-  "key_inquiry_question": "A single key inquiry question",
-  "learning_resources": "Learner's book, relevant materials, digital devices etc.",
-  "organization_of_learning": "In the Classroom: individual, in pairs and group work.",
-  "introduction": "${introDuration}-minute introduction — what the teacher says/does to introduce the lesson",
-  "lesson_development": "Step 1\\n[${devDuration}-minute description]\\n\\nStep 2\\n[description]\\n\\nStep 3\\n[description]\\n\\nExtended Activities\\n[homework activity for learners with parent/guardian]",
-  "conclusion": "${concDuration}-minute conclusion — closing question the teacher asks learners"
-}
-
-Make it age-appropriate for ${form.grade}, CBE-aligned, activity-based with group work, pairs, and individual tasks. The extended activity should involve using the internet or working with a parent/guardian at home. Return ONLY the JSON object.`;
-
-      const result = await base44.integrations.Core.InvokeLLM({
-        prompt,
-        response_json_schema: {
-          type: 'object',
-          properties: {
-            title: { type: 'string' },
-            strand: { type: 'string' },
-            sub_strand: { type: 'string' },
-            specific_outcomes: { type: 'string' },
-            core_competency: { type: 'string' },
-            key_inquiry_question: { type: 'string' },
-            learning_resources: { type: 'string' },
-            organization_of_learning: { type: 'string' },
-            introduction: { type: 'string' },
-            lesson_development: { type: 'string' },
-            conclusion: { type: 'string' },
-          },
-        },
+      const res = await base44.functions.invoke('generateLessonPlan', {
+        version: 'v1',
+        grade: form.grade,
+        subject: form.subject,
+        term: form.term,
+        week: Number(form.week),
+        lesson: Number(form.lesson),
+        duration: Number(form.duration) || 40,
+        strand: form.strand,
+        sub_strand: form.sub_strand,
       });
+      const result = res.data?.plan || {};
 
       const planData = {
         ...form,

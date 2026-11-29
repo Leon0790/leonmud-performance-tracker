@@ -52,55 +52,17 @@ export default function AICommentGenerator({ student, onCommentGenerated, role =
 
     const isHeadTeacher = role === 'headteacher';
 
-    const prompt = isHeadTeacher ? `
-You are a school Head Teacher in Kenya writing a formal, brief end-of-term report card endorsement comment for a learner under the CBC curriculum.
-
-Student Name: ${student.name}
-Grade: ${student.grade}
-Term: ${student.term}
-Exam Type: ${student.exam_type}
-Class Average Score: ${avg}/100
-Overall Performance Band: ${BAND_LABELS[overallBand] || overallBand || 'Not specified'}
-
-Write a brief, formal Head Teacher's report card comment that:
-1. Is 2–3 sentences only — concise and authoritative
-2. Affirms the student's overall performance and the school's commitment to their growth
-3. Encourages the learner and their family
-4. Is written in third person (referring to the student by first name)
-5. Does NOT repeat subject details — focus on overall character, effort, and school values
-6. Is aligned with Kenyan CBC standards and school leadership tone
-
-Write only the comment text, nothing else.
-    `.trim() : `
-You are an experienced CBC (Competency-Based Curriculum) class teacher in Kenya writing a formal, personalized end-of-term report card comment for a learner.
-
-Student Name: ${student.name}
-Grade: ${student.grade}
-Term: ${student.term}
-Exam Type: ${student.exam_type}
-Class Average Score: ${avg}/100
-Overall Performance Band: ${BAND_LABELS[overallBand] || overallBand || 'Not specified'}
-
-Subject Performance Summary:
-${subjectSummary || 'Marks not available.'}
-
-Write a detailed class teacher's report card comment that:
-1. Is written in formal, professional teacher language
-2. Is 5–6 sentences long
-3. Addresses the student by their first name (${student.name.split(' ')[0]})
-4. References their academic performance across subjects, specifically mentioning strong and weak areas
-5. Comments on key CBC competencies such as critical thinking, communication, collaboration, and problem-solving
-6. Mentions the learner's attitude, participation, and effort during the term
-7. Identifies one or two clear areas requiring improvement
-8. Ends with a specific, constructive recommendation for the next term
-9. Is encouraging and positive, even for low-performing learners
-10. Is aligned with Kenyan CBC reporting standards
-11. Does NOT use bullet points or numbered lists — write in continuous prose paragraphs only
-
-Write only the comment text, nothing else.
-    `.trim();
-
-    const result = await base44.integrations.Core.InvokeLLM({ prompt });
+    const res = await base44.functions.invoke('generateReportComment', {
+      role: isHeadTeacher ? 'headteacher' : 'class',
+      name: student.name,
+      grade: student.grade,
+      term: student.term,
+      exam_type: student.exam_type,
+      average: avg,
+      overall_band: overallBand,
+      subject_summary: subjectSummary,
+    });
+    const result = res.data?.comment || '';
     onCommentGenerated(result.trim());
     setIsGenerating(false);
   };

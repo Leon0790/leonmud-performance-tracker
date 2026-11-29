@@ -24,9 +24,6 @@ const GRADE_SUBJECTS = {
   'Grade 9': ['Mathematics','English','Kiswahili','Integrated Science','Agriculture','Social Studies','Pre-Technical Studies','Religious Studies','Creative Arts','Business Studies'],
 };
 
-// Step durations as fractions of total
-const STEP_FRACTIONS = { introduction: 0.125, grapple: 0.125, mini_lesson: 0.325, guided_practice: 0.25, work_time: 0.10, debrief: 0.075 };
-
 export default function LessonPlanGeneratorV2({ user, onGenerated, onBack }) {
   const [form, setForm] = useState({
     grade: 'Grade 7',
@@ -46,22 +43,6 @@ export default function LessonPlanGeneratorV2({ user, onGenerated, onBack }) {
   const subjects = GRADE_SUBJECTS[form.grade] || GRADE_SUBJECTS['Grade 7'];
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }));
 
-  const getStepMins = () => {
-    const d = Number(form.duration) || 40;
-    const s = {};
-    let used = 0;
-    const keys = Object.keys(STEP_FRACTIONS);
-    keys.forEach((k, i) => {
-      if (i === keys.length - 1) {
-        s[k] = d - used;
-      } else {
-        s[k] = Math.round(d * STEP_FRACTIONS[k]);
-        used += s[k];
-      }
-    });
-    return s;
-  };
-
   const handleGenerate = async () => {
     if (!form.big_idea && !form.strand) {
       toast({ title: 'Please enter a Big Idea or Strand / Topic', variant: 'destructive' });
@@ -78,64 +59,19 @@ export default function LessonPlanGeneratorV2({ user, onGenerated, onBack }) {
         });
         return;
       }
-      const mins = getStepMins();
-      const prompt = `You are a Kenya CBE (Competency Based Education) lesson plan generator using the Big Idea / Grapple format for ${form.grade} ${form.subject}, ${form.term}, Week ${form.week}, Lesson ${form.lesson}.
-
-Lesson Duration: ${form.duration} minutes
-Big Idea: ${form.big_idea || form.strand}
-Strand: ${form.strand || form.big_idea}
-Sub Strand: ${form.sub_strand || '(generate an appropriate sub strand)'}
-
-Generate a complete V2 lesson plan with these timed steps:
-- Introduction (${mins.introduction} min): Hook activity, short video or engaging opener. Include a Strategic Question and TPT (Think, Pair, Share).
-- Grapple (${mins.grapple} min): Introduce a real-world scenario/problem. Strategic Question. Students brainstorm in pairs.
-- Mini-Lesson (${mins.mini_lesson} min): Direct instruction — define key concepts, explain, highlight local examples.
-- Guided Practice (${mins.guided_practice} min): Group activity with guiding questions/worksheet.
-- Work-Time (${mins.work_time} min): Individual/creative task (paragraph, poster, diagram).
-- Debrief (${mins.debrief} min): Share out, closing question, self-reflection.
-
-Use this JSON schema:
-{
-  "title": "short descriptive title",
-  "strand": "strand name",
-  "sub_strand": "sub strand name",
-  "big_idea": "the overarching big idea/theme",
-  "mission_vision": "Create [skills/values]. e.g. Create real world and critical thinking skills, self-efficacy.",
-  "lesson_target": "I can... statement that the learner will achieve",
-  "learning_resources": "list of materials needed",
-  "core_competency": "list the CBE core competencies addressed e.g. Critical thinking, Communication, Creativity, Citizenship",
-  "v2_introduction": "${mins.introduction}-minute introduction step content including strategic question and TPT activity",
-  "v2_grapple": "${mins.grapple}-minute grapple scenario, strategic question, pair brainstorm",
-  "v2_mini_lesson": "${mins.mini_lesson}-minute direct instruction content",
-  "v2_guided_practice": "${mins.guided_practice}-minute guided group activity with guiding questions",
-  "v2_work_time": "${mins.work_time}-minute individual/creative task instructions",
-  "v2_debrief": "${mins.debrief}-minute debrief, sharing and self-reflection prompt"
-}
-
-Make it CBE-aligned, practical, and age-appropriate for ${form.grade}. Return ONLY the JSON object.`;
-
-      const result = await base44.integrations.Core.InvokeLLM({
-        prompt,
-        response_json_schema: {
-          type: 'object',
-          properties: {
-            title: { type: 'string' },
-            strand: { type: 'string' },
-            sub_strand: { type: 'string' },
-            big_idea: { type: 'string' },
-            mission_vision: { type: 'string' },
-            lesson_target: { type: 'string' },
-            learning_resources: { type: 'string' },
-            core_competency: { type: 'string' },
-            v2_introduction: { type: 'string' },
-            v2_grapple: { type: 'string' },
-            v2_mini_lesson: { type: 'string' },
-            v2_guided_practice: { type: 'string' },
-            v2_work_time: { type: 'string' },
-            v2_debrief: { type: 'string' },
-          },
-        },
+      const res = await base44.functions.invoke('generateLessonPlan', {
+        version: 'v2',
+        grade: form.grade,
+        subject: form.subject,
+        term: form.term,
+        week: Number(form.week),
+        lesson: Number(form.lesson),
+        duration: Number(form.duration) || 40,
+        strand: form.strand,
+        sub_strand: form.sub_strand,
+        big_idea: form.big_idea,
       });
+      const result = res.data?.plan || {};
 
       const planData = {
         plan_version: 'v2',
